@@ -13,7 +13,7 @@ import {
   fileExtension,
   fileSizeText,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ComposerAttachmentsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { ComposerAttachmentsProps, InputState } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ExtractedFile, FileAttachmentStore, PendingFile } from './FileAttachmentStore.ts'
@@ -482,11 +482,11 @@ export function FileAttachmentRail({
   const { ready, pending } = useSessionStoreSlice(files, session)
   // One snapshot subscribe (same pattern as InputBar). Selecting `occurrences`
   // alone with `?? []` reallocates and releases the slot under DSH 0.1.7.
-  const input = useInput(state => state)
+  const input = useInput((state: InputState) => state)
   const phase = input?.phase
   const occurrences = input?.occurrences ?? EMPTY_OCCURRENCES
   const ocrRefs = useMemo(
-    () => new Set(occurrences.filter(item => item.source === FILE_SOURCE).map(item => item.ref)),
+    () => new Set<string>(occurrences.filter((item: { source: string; ref: unknown }) => item.source === FILE_SOURCE).map((item: { source: string; ref: unknown }) => String(item.ref))),
     [occurrences],
   )
   const refKey = [...ocrRefs].join('\u0000')
@@ -592,7 +592,7 @@ export function FileAttachmentRail({
 }
 
 /** Compose native image/file attachments with OCR cards (DSH 0.1.7 `conversation.input.attachments`). */
-export function createOcrComposerAttachments(ctx: Context): ComponentType<OcrComposerAttachmentsProps> {
+export function createOcrComposerAttachments(ctx: Context): (props: OcrComposerAttachmentsProps) => ReactNode {
   function OcrComposerAttachments({
     files,
     remove,

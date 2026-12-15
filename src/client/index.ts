@@ -4,6 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {
   ComposerAttachment,
   DraftAttachmentId,
@@ -92,7 +93,7 @@ export function apply(ctx: Context): void {
     if (resolved === undefined) return
     const { actx, input } = scopedInput(resolved)
     const snapshot = input.state.getSnapshot()
-    const occurrence = snapshot.occurrences.find(item => item.source === FILE_SOURCE && item.ref === ref)
+    const occurrence = snapshot.occurrences.find((item: { source: string; ref: unknown }) => item.source === FILE_SOURCE && item.ref === ref)
     if (occurrence !== undefined) {
       // Delete the Lexical chip via detect coords. setDraft would convert every
       // other reference (remaining OCR files, @-mentions) into plain text.
@@ -108,7 +109,7 @@ export function apply(ctx: Context): void {
     name: 'conversation.input.left',
     id: 'file-input',
     order: 30,
-    inject: (sessionId) => ({
+    inject: (sessionIdRaw: string) => { const sessionId = sessionIdRaw as SessionId; return ({
       beginExtract: (browserFile: File) => files.beginExtract(sessionId, browserFile),
       extractSignal: (id: string) => files.signalFor(id),
       failExtract: (id: string, error: string) => { files.failExtract(sessionId, id, error) },
@@ -155,7 +156,7 @@ export function apply(ctx: Context): void {
           throw new Error('当前输入状态不能添加图片 / Images cannot be added in the current input state.')
         }
       },
-    }),
+    }) },
   }, FileAttachButton))
 
   const OcrComposerAttachments = createOcrComposerAttachments(ctx)
@@ -163,10 +164,10 @@ export function apply(ctx: Context): void {
     name: 'conversation.input.attachments',
     locale: 'conversation',
     priority: -10,
-    inject: (sessionId: SessionId | undefined) => ({
+    inject: (sessionId: string | undefined) => ({
       files,
-      ocrSessionId: sessionId,
-      remove: removeFor(sessionId),
+      ocrSessionId: sessionId as SessionId | undefined,
+      remove: removeFor(sessionId as SessionId | undefined),
     }),
   }, OcrComposerAttachments))
 

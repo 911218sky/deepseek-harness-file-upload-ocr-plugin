@@ -107,7 +107,21 @@ function rewriteNodeContent<T extends UserChatProps | SteeringChatProps>(
   }
 }
 
-function FallbackUserBubble({ node, renderMessageImages }: UserChatProps | SteeringChatProps): ReactNode {
+type FallbackProps = (UserChatProps | SteeringChatProps) & {
+  // DSH <=0.2 supplied renderMessageImages; 0.3 renders user images through
+  // the conversation.chat.user.images slot instead. Both are optional here so
+  // the fallback never crashes when the native node view is unavailable.
+  renderMessageImages?: (props: {
+    images: { attachment: ImageAttachmentRef }[]
+    align: 'end'
+    compact: boolean
+  }) => ReactNode
+  renderSlot?: (key: string, props: Record<string, unknown>) => ReactNode
+  loadImage?: unknown
+}
+
+function FallbackUserBubble(props: FallbackProps): ReactNode {
+  const { node, renderMessageImages, renderSlot, loadImage } = props
   const texts: string[] = []
   const images: { attachment: ImageAttachmentRef }[] = []
   for (const block of node.data.content as readonly { type: string; text?: string; attachment?: ImageAttachmentRef }[]) {
@@ -118,11 +132,18 @@ function FallbackUserBubble({ node, renderMessageImages }: UserChatProps | Steer
   return (
     <div style={ocr.sentRow}>
       <div style={ocr.sentStack}>
-        {images.length > 0 && renderMessageImages({
-          images,
-          align: 'end',
-          compact: images.length > 1,
-        })}
+        {images.length > 0 && (renderSlot !== undefined
+          ? renderSlot('conversation.chat.user.images', {
+            images,
+            loadImage,
+            align: 'end',
+            compact: images.length > 1,
+          })
+          : renderMessageImages?.({
+            images,
+            align: 'end',
+            compact: images.length > 1,
+          }))}
         <OcrFileCards files={projected.files} />
         {projected.text !== '' && <div style={ocr.sentBubble}>{projected.text}</div>}
       </div>
@@ -134,7 +155,7 @@ function FallbackUserBubble({ node, renderMessageImages }: UserChatProps | Steer
  * Wrap native `UserMessageNodeView` (priority 0) so projectUserText / actions /
  * locale stay on DSH; only strip OCR tags and render OCR file cards.
  */
-export function createOcrUserChatNode(ctx: Context): ComponentType<UserChatProps> {
+export function createOcrUserChatNode(ctx: Context): (props: UserChatProps) => ReactNode {
   function OcrUserChatNode(props: UserChatProps): ReactNode {
     const Native = ctx.slots.entries('conversation.chat.node')
       .find(entry => (
@@ -152,11 +173,11 @@ export function createOcrUserChatNode(ctx: Context): ComponentType<UserChatProps
       </div>
     )
   }
-  return memo(OcrUserChatNode)
+  return memo(OcrUserChatNode) as (props: UserChatProps) => ReactNode
 }
 
 /** Steering equivalent of {@link createOcrUserChatNode}. */
-export function createOcrSteeringChatNode(ctx: Context): ComponentType<SteeringChatProps> {
+export function createOcrSteeringChatNode(ctx: Context): (props: SteeringChatProps) => ReactNode {
   function OcrSteeringChatNode(props: SteeringChatProps): ReactNode {
     const Native = ctx.slots.entries('conversation.chat.node')
       .find(entry => (
@@ -174,7 +195,7 @@ export function createOcrSteeringChatNode(ctx: Context): ComponentType<SteeringC
       </div>
     )
   }
-  return memo(OcrSteeringChatNode)
+  return memo(OcrSteeringChatNode) as (props: SteeringChatProps) => ReactNode
 }
 
 /** @deprecated Prefer createOcrUserChatNode — kept for type imports in tests. */
